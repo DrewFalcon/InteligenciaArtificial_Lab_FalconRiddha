@@ -1,0 +1,448 @@
+{
+ "cells": [
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "collapsed": true,
+    "jupyter": {
+     "outputs_hidden": true
+    }
+   },
+   "source": [
+    " # Práctica de aprendizaje automático (parte 3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "Entrega este cuaderno habiendo **ejecutado todas las celdas**. Incluye en la entrega **todos los ficheros necesarios para su ejecución**.\n",
+    "\n",
+    "Asegúrate de que la presentación está bien estructurada: Se valorará la **claridad, concisión, y completitud** del informe.\n",
+    "\n",
+    "Se trata de una práctica abierta: **sé intrépido y explora**. "
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "collapsed": true,
+    "jupyter": {
+     "outputs_hidden": true
+    }
+   },
+   "source": [
+    "# Construcción de un clasificador en una base de datos real (3.5 puntos)"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "import pandas as pd\n",
+    "import matplotlib.pyplot as plt\n",
+    "from sklearn.model_selection import cross_val_score\n",
+    "\n",
+    "%matplotlib inline"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "scrolled": true
+   },
+   "outputs": [],
+   "source": [
+    "# Usamos el mismo dataset que en la P2\n",
+    "df = pd.read_csv('./data/data.csv', sep=',')\n",
+    "\n",
+    "print(df.shape)\n",
+    "df.head(5)"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {
+    "scrolled": true
+   },
+   "outputs": [],
+   "source": [
+    "class_label = 'SalePrice'\n",
+    "feature_names = list(df.columns)\n",
+    "feature_names.remove(class_label)\n",
+    "print(feature_names)\n",
+    "X = df[feature_names].values\n",
+    "y = df[class_label].values"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "**Estadísticos básicos de cada atributo:**"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "df.describe()"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "**Visualización de cada atributo con respecto a los valores de la clase:**"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "plt.figure(figsize=(16, 4 * ((len(feature_names) + 3) // 4)))\n",
+    "n_cols_plot = 4\n",
+    "n_rows_plot = (len(feature_names) + n_cols_plot - 1) // n_cols_plot\n",
+    "for i, n in enumerate(feature_names):\n",
+    "    plt.subplot(n_rows_plot, n_cols_plot, i+1)\n",
+    "    if pd.api.types.is_numeric_dtype(df[n]) and df[n].nunique() > 10:\n",
+    "        plt.hexbin(df[n], df['SalePrice'], gridsize=30, cmap='viridis', mincnt=1)\n",
+    "        plt.colorbar(label='Frecuencia')\n",
+    "    else:\n",
+    "        df.boxplot(column='SalePrice', by=n, ax=plt.gca(), grid=False)\n",
+    "    plt.title('SalePrice vs ' + n)\n",
+    "    plt.xlabel(n)\n",
+    "    plt.ylabel('SalePrice')\n",
+    "plt.tight_layout()\n",
+    "plt.show()"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "1. **Describe las características de los datos:**\n",
+    "    * Número y tipo (nominales no ordenados, nominales ordenados, numéricos) de atributos.\n",
+    "    * Tamaño del conjunto de datos.\n",
+    "    * ¿Qué atributos parece que tendrán más relevancia para la predicción?"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "## 1. Entrenamiento de un modelo y chequeo de su calidad usando 5-fold cross validation"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "Antes de poder entrenar un modelo con estos datos, hay que codificar todos los datos de manera numérica. Aplica las transformaciones que consideres oportunas (en base a lo aprendido en la P2 y la visualización anterior) y guarda los datos en un fichero nuevo: 'data/data_numeric.csv'"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "# codifica los datos de forma numérica\n",
+    "\n",
+    "# incluye aquí código"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "Volvemos a leer los datos:"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "df = pd.read_csv('./data/data_numeric.csv')\n",
+    "class_label = 'SalePrice'\n",
+    "feature_names = list(df.columns)\n",
+    "feature_names.remove(class_label)\n",
+    "print(feature_names)\n",
+    "X = df[feature_names].values\n",
+    "y = df[class_label].values"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "La siguiente celda entrena un modelo y lo evalúa en varias particiones training-test diferentes de los datos. El resultado es un score medio junto a su desviación estándar."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "import math\n",
+    "from sklearn.tree import DecisionTreeClassifier\n",
+    "\n",
+    "clf = DecisionTreeClassifier(max_depth=3) \n",
+    "scores = cross_val_score(clf, X, y, cv=10) # 10-fold cross-validation\n",
+    "print('Precisión en cada una de las particiones: ', scores)\n",
+    "print('Estimación de la precisión por validación cruzada: {:.2f} +/- {:.2f}'.format(scores.mean(), scores.std()))"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "En realidad, este no es un problema de clasificación, ya que la variable objetivo no es discreta, por lo que usaremos las versiones de estos algoritmos para regresión (*regressor*):"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "import math\n",
+    "from sklearn.neighbors import KNeighborsRegressor\n",
+    "from sklearn.tree import DecisionTreeRegressor\n",
+    "\n",
+    "reg = KNeighborsRegressor(n_neighbors=1, metric='nan_euclidean')\n",
+    "# reg = DecisionTreeRegressor(max_depth=3) \n",
+    "scores = cross_val_score(reg, X, y, cv=10) # 10-fold cross-validation\n",
+    "print('Precisión en cada una de las particiones: ', scores)\n",
+    "print('Estimación de la precisión por validación cruzada: {:.2f} +/- {:.2f}'.format(scores.mean(), scores.std()))"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "### 1.1 Responde aquí a las siguientes preguntas:"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "   * ¿Cuál es el tamaño de los conjuntos de entrenamiento y test?\n",
+    "   * ¿Se ha usado estratificación en el muestreo o no se ha usado?\n",
+    "   * ¿Cuál es el error del modelo y su variabilidad?"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": []
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {
+    "collapsed": true,
+    "jupyter": {
+     "outputs_hidden": true
+    }
+   },
+   "source": [
+    "### 1.2 Responde aquí a las siguientes preguntas:"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "* Haz una gráfica que muestre la dependencia de la precisión de un clasificador de vecinos próximos con el número de vecinos. Si es más conveniente, utiliza gráficas en escala logarítmica para alguno de los ejes (`semilogx`, `semilogy`, `loglog`).\n",
+    "* Utilizando los conceptos de sub- y sobreajuste:\n",
+    "    * Comenta los resultados cuando el número de vecinos es pequeño.\n",
+    "    * Comenta los resultados cuando el número de vecinos es grande.\n",
+    "    * Explica el significado del valor de la precisión cuando el número de vecinos toma el valor mayor posible.\n",
+    "* ¿Cuál es la mejor precisión que se alcanza con k-nn y para qué k (valor de `n_neighbours`)?\n",
+    "* ¿Cuál es la mejor precisión que se alcanza con un árbol de decisión y con qué profundidad máxima (valor de `max_depth`)? Para ello, haz una gráfica que muestre la dependencia de la precisión con la profundidad máxima del árbol. Comenta los resultados.\n",
+    "* ¿Cuál es la mejor precisión que se alcanza con una red neuronal con una sola capa oculta y con qué configuración (valor de `hidden_layer_sizes`)? Para ello, haz una gráfica que muestre la dependencia de la precisión con el número de nodos en la capa oculta. Comenta los resultados.\n",
+    "* ¿Cuál es la mejor precisión que se alcanza con una red neuronal con varias capas ocultas y con qué configuración? Para ello, haz una gráfica que muestre la dependencia de la precisión con el número de capas ocultas, suponiendo constante el número de nodos en cada capa oculta. Comenta los resultados.\n",
+    "* Resume los resultados y conclusiones del estudio realizado.\n",
+    "\n",
+    "**Además de gráficas, puede ser conveniente presentar los resultados en forma de tablas.**\n",
+    "\n",
+    "**Para comparar de forma efectiva los métodos, recuerda incluir las barras de error en las gráficas y el error estándar en las tablas.**"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": []
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": []
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "## 2. Procesamiento"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "En ocasiones, en lugar de utilizar modelos más complejos, es más útil invertir más tiempo en el procesamiento de los datos para conseguir mejores resultados. Sin embargo, es importante evitar errores comunes como el goteo de información. Puedes obtener más información sobre buenas prácticas en: https://scikit-learn.org/stable/common_pitfalls.html\n",
+    "\n",
+    "En este apartado debes investigar mecanismos para preparar los datos y obtener (en principio) mejores resultados. Explora al menos los siguientes mecanismos, aprovechando los primeros análisis obtenidos en la P2:\n",
+    "   * Construcción y selección de atributos.\n",
+    "   * Preprocesamiento:\n",
+    "     * Detección de outliers.\n",
+    "     * Missing values.\n",
+    "     * Centrado (estandarización).\n",
+    "     * Escalado (normalización).\n",
+    "\n",
+    "Razona por qué decides probar o ignorar alguno de estos métodos, y cómo cambian los resultados al aplicarlos (puedes crear tantas celdas como consideres oportunas). Además, explica la metodología utilizada para seguir unas buenas prácticas.\n",
+    "\n",
+    "**Usa tablas, gráficas y código, según sea necesario, para ilustrar tus observaciones.**\n",
+    "\n",
+    "**Para comparar de forma efectiva los métodos, recuerda incluir las barras de error en las gráficas y el error estándar en las tablas.**"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "# incluye aquí código"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "## 3. Análisis"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "## ¿Cómo se determina el valor de los hiperparámetros?\n",
+    "\n",
+    "Para determinar el valor de los hiperparámetros de un modelo realizaremos una búsqueda en una rejilla. De entre los valores considerados seleccionaremos los que maximicen la estimación por validación cruzada (K = 10) de la tasa de acierto.\n",
+    "\n",
+    "Adapta el código que encontrarás en \n",
+    "[https://scikit-learn.org/stable/auto_examples/model_selection/plot_grid_search_digits.html#sphx-glr-auto-examples-model-selection-plot-grid-search-digits-py](https://scikit-learn.org/stable/auto_examples/model_selection/plot_grid_search_digits.html#sphx-glr-auto-examples-model-selection-plot-grid-search-digits-py)\n",
+    "a este problema. \n",
+    "\n",
+    "En los tutoriales\n",
+    "[https://scikit-learn.org/stable/modules/generated/sklearn.tree.DecisionTreeClassifier.html](\n",
+    "    https://scikit-learn.org/stable/modules/generated/sklearn.tree.DecisionTreeClassifier.html)\n",
+    "[https://scikit-learn.org/stable/modules/generated/sklearn.neighbors.KNeighborsClassifier.html](https://scikit-learn.org/stable/modules/generated/sklearn.neighbors.KNeighborsClassifier.html)\n",
+    "hay información sobre cada uno de los hiper-parámetros. \n",
+    "Puedes elegir el conjunto de hiperparametros en el que se realiza la optimización. \n",
+    "Antes de elegir la rejilla de hiperparámetros, asegúrate de que entiendes su para asegurarte que tiene sentido la búsqueda."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "# incluye aquí código"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "## ¿Cómo se estima el error de generalización?\n",
+    "\n",
+    "Estimaremos el error de generalización de cada clasificador usando *Nested Cross Validation*. \n",
+    "\n",
+    "\n",
+    "Adapta el código que encontrarás en https://scikit-learn.org/stable/auto_examples/model_selection/plot_nested_cross_validation_iris.html para resolver este problema con una red neuronal. \n"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "# incluye aquí código"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "## ¿Cuál es el mejor clasificador?\n",
+    "\n",
+    "* De acuerdo con los resultados de los anteriores apartados, indica cuál es el mejor clasificador encontrado.\n",
+    "* ¿Cuáles son los valores de los **hiperparámetros** utilizados para configurar y entrenar tal  clasificador?\n",
+    "* ¿Cuáles son los valores de los **parámetros** del clasificador entrenado?\n",
+    "* Proporciona una estimación del error de generalización por validación cruzada, así como de la incertidumbre de dicha estimación.\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "## 4. Conclusiones."
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "Resume los resultados y conclusiones del estudio que has realizado."
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "[POR HACER]"
+   ]
+  }
+ ],
+ "metadata": {
+  "kernelspec": {
+   "display_name": "base",
+   "language": "python",
+   "name": "python3"
+  },
+  "language_info": {
+   "codemirror_mode": {
+    "name": "ipython",
+    "version": 3
+   },
+   "file_extension": ".py",
+   "mimetype": "text/x-python",
+   "name": "python",
+   "nbconvert_exporter": "python",
+   "pygments_lexer": "ipython3",
+   "version": "3.13.9"
+  }
+ },
+ "nbformat": 4,
+ "nbformat_minor": 4
+}
